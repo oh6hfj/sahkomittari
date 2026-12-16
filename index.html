@@ -647,6 +647,14 @@ async function poll() {
     onData(d);
   } catch (e) {
     if (gen !== pollGen) return;
+    if (PAGE_HTTPS && e instanceof TypeError && navigator.permissions) {
+      // Chrome: jos lähiverkon käyttö on estetty, kerro se suoraan
+      const lna = await navigator.permissions.query({ name: "local-network-access" }).then(p => p.state).catch(() => null);
+      if (lna === "denied") {
+        st.err = "Lähiverkon käyttö estetty – salli se sivuston asetuksista";
+        updateStatus(); pollTimer = setTimeout(poll, Math.max(5, S.interval) * 1000); return;
+      }
+    }
     st.err = e.name === "AbortError" ? "Aikakatkaisu" :
       (e instanceof TypeError ? (PAGE_HTTPS && !/^https:/i.test(S.host)
         ? "Ei yhteyttä – salli lähiverkon käyttö tai tarkista IP" : "Ei yhteyttä (verkko tai CORS)") : e.message);
@@ -1038,7 +1046,7 @@ function openSettings() {
   elv("fSerial").value = S.serial || ""; elv("fNote").checked = !!S.note;
   elv("serialHint").innerHTML = st.d?.serial
     ? `Mittari lähettää sarjanumeron <b>${st.d.serial}</b> HAN-väylässä, joten sitä käytetään.`
-    : (st.d ? "Mittarisi ei lähetä sarjanumeroa HAN-väylässä. Voit kirjoittaa sen tähän mittarin kilvestä."
+    : (st.d && !S.demo ? "Mittarisi ei lähetä sarjanumeroa HAN-väylässä. Voit kirjoittaa sen tähän mittarin kilvestä."
             : "Sarjanumero luetaan HAN-väylästä (OBIS 96.1.0), jos mittari lähettää sen. Muuten voit kirjoittaa sen tähän.");
   elv("fInt").value = S.interval; elv("fConst").value = S.ferraris; elv("fImp").value = S.imp; elv("fDemo").checked = S.demo;
   dlg.showModal();
