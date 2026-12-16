@@ -67,7 +67,9 @@ ja avaa `http://localhost:8099/?ip=192.168.1.50`.
 - GitHub Pages -sivu on `https://`-osoitteessa, mutta HomeWizard vastaa vain `http://`-osoitteessa.
   Chrome (Android, Windows, Mac) sallii tämän kotiverkon laitteisiin, kun käyttäjä hyväksyy kysymyksen
   *lähiverkon laitteiden käytöstä* (Local Network Access). Sivu merkitsee pyynnön `targetAddressSpace: "local"`.
-  iPhonen selaimet (WebKit) estävät tällaisen haun, joten iPhonella avaa sivu sillan kautta (`p1_bridge.py`).
+  Samsung Internet, Firefox ja iPhonen selaimet (WebKit) estävät tällaisen haun. Niissä sivu näyttää ilmoituksen
+  ja Androidilla napin, joka avaa mittarin Chromessa IP-osoitteen kanssa. iPhonella avaa sivu sillan kautta
+  (`p1_bridge.py`).
 - Mittari toimii vain samassa kotiverkossa kuin P1-lukija.
 - Mittari lähettää telegrammin yleensä 10 s välein. Laskuri ja kiekko liikkuvat lukemien välissä tehon mukaan,
   ja laskuri tarkentuu aina uuteen lukemaan (se ei koskaan pyöri taaksepäin).

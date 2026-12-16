@@ -226,6 +226,14 @@
   .dlg button { padding: 9px 16px; border-radius: 8px; border: 0; font: inherit; font-size: 14px; cursor: pointer;
     background: var(--ui2); color: var(--txt); }
   .dlg button.pri { background: var(--acc); color: #1a2208; font-weight: 600; }
+  .banner { position: fixed; left: 12px; right: 12px; bottom: 12px; max-width: 560px; margin: 0 auto; z-index: 40;
+    background: #2a2c2f; border: 1px solid #e8b13a; border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.45;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5); display: none; }
+  .banner.on { display: block; }
+  .banner .bbtns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+  .banner a, .banner button { padding: 8px 14px; border-radius: 8px; border: 0; font: inherit; font-size: 14px; cursor: pointer;
+    background: var(--ui2); color: var(--txt); text-decoration: none; }
+  .banner a.pri { background: var(--acc); color: #1a2208; font-weight: 600; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px;
     border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; }
   .toast.on { opacity: 1; }
@@ -422,6 +430,10 @@
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
+<div class="banner" id="browserBanner">
+  <div id="bannerTxt"></div>
+  <div class="bbtns"><a class="pri" id="bannerChrome" href="#">Avaa Chromessa</a><button type="button" id="bannerClose">Sulje</button></div>
+</div>
 
 <script>
 "use strict";
@@ -657,7 +669,9 @@ async function poll() {
     }
     st.err = e.name === "AbortError" ? "Aikakatkaisu" :
       (e instanceof TypeError ? (PAGE_HTTPS && !/^https:/i.test(S.host)
-        ? "Ei yhteyttä – salli lähiverkon käyttö tai tarkista IP" : "Ei yhteyttä (verkko tai CORS)") : e.message);
+        ? (IS_CHROME ? "Ei yhteyttä – salli lähiverkon käyttö tai tarkista IP" : "Selain estää yhteyden – käytä Chromea")
+        : "Ei yhteyttä (verkko tai CORS)") : e.message);
+    if (e instanceof TypeError) maybeBrowserBanner();
   }
   updateStatus();
   pollTimer = setTimeout(poll, (S.demo ? 1 : Math.max(1, S.interval)) * 1000);
@@ -683,6 +697,44 @@ function updateStatus() {
   tx.parentElement.title = S.demo ? "Simuloitu data" : buildUrl();
 }
 setInterval(updateStatus, 2000);
+
+/* https-sivulta kotiverkkoon pääsee vain Chromella (Local Network Access). Samsung Internet,
+   Firefox ja iPhonen selaimet estävät haun, joten tarjotaan Chromea. */
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/i.test(UA);
+const IS_CHROME = /Chrome\/\d/.test(UA) && !/SamsungBrowser|EdgA|Edg\/|OPR\/|Opera|YaBrowser|Firefox|FxiOS|CriOS|DuckDuckGo|UCBrowser|MiuiBrowser|HuaweiBrowser/i.test(UA) && !IS_IOS;
+let bannerClosed = false;
+function maybeBrowserBanner() {
+  if (!PAGE_HTTPS || IS_CHROME || bannerClosed || st.at || S.demo) return;
+  const name = /SamsungBrowser/.test(UA) ? "Samsung Internet" : /Firefox|FxiOS/.test(UA) ? "Firefox" :
+    IS_IOS ? "iPhonen selaimet" : "Tämä selain";
+  const q = new URLSearchParams({ ip: S.host, type: S.preset });
+  if (S.path !== PRESET_PATH[S.preset]) q.set("path", S.path);
+  const chrome = elv("bannerChrome");
+  if (IS_IOS) {
+    elv("bannerTxt").innerHTML = `<b>${name} estävät yhteyden kotiverkon laitteisiin</b> https-sivulta. ` +
+      "iPhonella mittari toimii vain P1-sillan kautta (p1_bridge.py, ks. README).";
+    chrome.style.display = "none";
+  } else {
+    elv("bannerTxt").innerHTML = `<b>${name} ei salli yhteyttä kotiverkon laitteisiin</b> https-sivulta. ` +
+      "Avaa mittari Chromessa – IP-osoite siirtyy mukana.";
+    chrome.style.display = "";
+    chrome.href = IS_ANDROID
+      ? `intent://${location.host}${location.pathname}?${q}#Intent;scheme=https;package=com.android.chrome;end`
+      : `${location.origin}${location.pathname}?${q}`;
+    if (!IS_ANDROID) chrome.textContent = "Kopioi linkki Chromeen";
+    if (!IS_ANDROID) chrome.onclick = async ev => {
+      ev.preventDefault();
+      try { await navigator.clipboard.writeText(chrome.href); toast("Linkki kopioitu – liitä se Chromeen"); }
+      catch (e) { prompt("Kopioi linkki Chromeen:", chrome.href); }
+    };
+  }
+  elv("browserBanner").classList.add("on");
+}
+document.getElementById("bannerClose").onclick = () => {
+  bannerClosed = true; document.getElementById("browserBanner").classList.remove("on");
+};
 
 /* =====================================================================
    7-segmenttinäyttö (SVG)

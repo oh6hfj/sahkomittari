@@ -8,8 +8,10 @@ TARVITSET
 - HomeWizard P1 -mittarin, joka on kiinni sähkömittarin HAN-portissa
 - Tietokoneen, tabletin tai puhelimen samassa kotiverkossa (WLAN)
   kuin HomeWizard
-- Chrome-selaimen (Android-puhelin, Windows tai Mac). iPhonella
-  sivu ei saa yhteyttä HomeWizardiin.
+- Chrome-selaimen (Android-puhelin, Windows tai Mac). Samsung
+  Internet, Firefox ja iPhonen selaimet estävät yhteyden HomeWizardiin.
+  Jos avaat sivun niillä, sivu tarjoaa napin, joka avaa mittarin
+  Chromessa.
 
 AVAA TÄSTÄ:  https://oh6hfj.github.io/sahkomittari/
 (Vaihtoehtoisesti avaa index.html tai Avaa_mittari.bat zip-paketista.)
