@@ -1,0 +1,61 @@
+SÄHKÖMITTARI – käyttöohje
+=========================
+
+Näyttää kotisi sähkönkulutuksen reaaliajassa joko vanhana Valmetin
+kiekkomittarina tai nykyisenä Landis+Gyr-mittarina.
+
+TARVITSET
+- HomeWizard P1 -mittarin, joka on kiinni sähkömittarin HAN-portissa
+- Tietokoneen, tabletin tai puhelimen samassa kotiverkossa (WLAN)
+  kuin HomeWizard
+- Chrome-selaimen (Android-puhelin, Windows tai Mac). iPhonella
+  sivu ei saa yhteyttä HomeWizardiin.
+
+AVAA TÄSTÄ:  https://oh6hfj.github.io/sahkomittari/
+(Vaihtoehtoisesti avaa index.html tai Avaa_mittari.bat zip-paketista.)
+
+
+1) KYTKE PAIKALLINEN API PÄÄLLE (vain kerran)
+   HomeWizard Energy -sovellus puhelimessa:
+   Asetukset -> Mittarit -> P1-mittari -> "Paikallinen API" päälle.
+
+
+2) SELVITÄ HOMEWIZARDIN IP-OSOITE
+   Helpoin tapa: kirjaudu kotireitittimen hallintasivulle ja katso
+   laitelistasta laite, jonka nimi alkaa "p1meter" tai "HomeWizard".
+   Osoite on muotoa 192.168.x.x (esim. 192.168.1.37).
+
+   Tarkista osoite avaamalla selaimessa:
+       http://192.168.x.x/api/v1/data
+   Jos näkyy tekstiä, jossa on mm. "active_power_w", osoite on oikea.
+
+   Vinkki: anna reitittimessä HomeWizardille kiinteä IP-osoite
+   ("DHCP-varaus"), niin osoite ei vaihdu sähkökatkon jälkeen.
+
+
+3) AVAA MITTARI
+   - Avaa yllä oleva linkki Chromella. Asetukset aukeavat
+     ensimmäisellä kerralla itsestään (myöhemmin rataskuvakkeesta).
+   - Valitse tyypiksi "HomeWizard P1 -mittari".
+   - Kirjoita IP-osoite kenttään ja paina Tallenna.
+
+   Vasemman yläkulman painikkeilla vaihdat Valmet- ja
+   Landis+Gyr-näkymän välillä. Asetukset muistetaan seuraavalla
+   kerralla.
+
+   Selain kysyy lupaa käyttää lähiverkon laitteita: valitse SALLI.
+   Jos painoit vahingossa Estä: napauta osoiterivin vasemmalla
+   olevaa kuvaketta -> Käyttöoikeudet / Sivuston asetukset ->
+   Lähiverkko -> Salli, ja lataa sivu uudelleen.
+
+   Puhelimessa: Chromen valikko (⋮) -> "Lisää aloitusnäyttöön",
+   niin mittari aukeaa kuin sovellus.
+
+
+ONGELMIA?
+- Ylhäällä keltainen pallo ja teksti "Demotila": IP-osoitetta ei ole
+  vielä asetettu. Lukemat ovat silloin keksittyjä.
+- Punainen pallo ja "Ei yhteyttä": tarkista IP-osoite (kohta 2), että
+  paikallinen API on päällä (kohta 1) ja että laite on samassa
+  verkossa kuin HomeWizard (ei vierasverkossa tai mobiilidatalla).
+- Kotiverkon ulkopuolelta mittari ei toimi. Tämä on tarkoituksellista.

@@ -1,0 +1,12 @@
+{
+  "name": "Sähkömittari – HAN P1",
+  "short_name": "Sähkömittari",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1d1f",
+  "theme_color": "#1c1d1f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

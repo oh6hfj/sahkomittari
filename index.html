@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sähkömittari – HAN P1</title>
+<meta name="theme-color" content="#1c1d1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sähkömittari">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #1c1d1f;
+    --ui: #2a2c2f;
+    --ui2: #34373b;
+    --txt: #e9e9e6;
+    --mut: #9a9c9f;
+    --acc: #b5e655;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; overflow: hidden; }
+
+  /* ---------- Yläpalkki ---------- */
+  header { position: fixed; inset: 0 0 auto 0; height: 52px; display: flex; align-items: center; gap: 12px;
+    padding: 0 14px; background: rgba(20,21,23,.85); backdrop-filter: blur(6px); z-index: 10;
+    border-bottom: 1px solid #000; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0 8px 0 0; letter-spacing: .3px; white-space: nowrap; }
+  .seg-ctl { display: flex; background: var(--ui); border-radius: 8px; padding: 3px; }
+  .seg-ctl button { background: none; border: 0; color: var(--mut); padding: 6px 12px; border-radius: 6px;
+    font: inherit; font-size: 14px; cursor: pointer; }
+  .seg-ctl button.on { background: var(--ui2); color: var(--txt); }
+  .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mut); min-width: 0; }
+  .status span.txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #666; flex: none; }
+  .dot.ok { background: #5bd35b; box-shadow: 0 0 6px #5bd35b; }
+  .dot.err { background: #e5534b; }
+  .dot.demo { background: #e8b13a; }
+  .iconbtn { background: var(--ui); border: 0; color: var(--txt); width: 36px; height: 36px; border-radius: 8px;
+    cursor: pointer; font-size: 18px; flex: none; }
+  .iconbtn:hover { background: var(--ui2); }
+
+  main { position: absolute; inset: 52px 0 0 0; }
+  .view { position: absolute; inset: 0; display: none; overflow: auto; padding: 8px; -webkit-overflow-scrolling: touch; }
+  .view.on { display: flex; }
+  .stage { margin: auto; flex: none; position: relative; }
+
+  /* ================= VALMET ================= */
+  #valmet { background: radial-gradient(ellipse at 50% 30%, #8a5a36 0%, #6e4527 55%, #3a2515 100%); }
+  #valmet::before { /* lautaseinä */
+    content: ""; position: absolute; inset: 0; opacity: .35; pointer-events: none;
+    background: repeating-linear-gradient(180deg, transparent 0 168px, rgba(0,0,0,.55) 168px 172px, transparent 172px 176px),
+                repeating-linear-gradient(178deg, rgba(255,255,255,.05) 0 3px, transparent 3px 11px); }
+  .vm { width: 560px; height: 840px; position: relative; }
+  .vm-frame { position: absolute; left: 0; top: 0; width: 560px; height: 640px; border-radius: 70px;
+    background: linear-gradient(145deg, #8f8780 0%, #6c645e 35%, #5a534e 70%, #7a726c 100%);
+    box-shadow: 0 30px 50px rgba(0,0,0,.55), inset 0 2px 2px rgba(255,255,255,.4), inset 0 -4px 8px rgba(0,0,0,.4); }
+  .vm-rim { position: absolute; left: 26px; top: 26px; right: 26px; height: 588px; border-radius: 54px;
+    background: linear-gradient(160deg, #e7e8e8 0%, #b9babb 18%, #f4f4f3 38%, #a4a5a6 62%, #dcdddd 82%, #8f9091 100%);
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,.15), inset 0 6px 14px rgba(0,0,0,.35); }
+  .vm-plate { position: absolute; left: 66px; top: 62px; width: 428px; height: 512px; border-radius: 8px; overflow: hidden;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,.025) 1px 3px),
+      linear-gradient(170deg, #e6e8e9 0%, #cfd2d3 45%, #e1e3e4 70%, #c5c8c9 100%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.2), inset 0 0 18px rgba(0,0,0,.18);
+    font-family: "Helvetica Neue", Arial, sans-serif; color: #151515; }
+  .vm-slot { position: absolute; top: 38px; width: 18px; height: 26px; border-radius: 3px;
+    background: linear-gradient(#fafafa, #bfc2c3); box-shadow: inset 0 0 0 1px #6b6e70, inset 0 -4px 0 #8b8e90; }
+  .vm-band { position: absolute; left: 0; right: 0; top: 108px; height: 54px; background: #0d0d0d; }
+  .vm-counter { position: absolute; left: 82px; top: 113px; height: 44px; display: flex; gap: 3px; padding: 3px 4px;
+    background: #050505; border: 2px solid #d9d9d9; border-radius: 3px; }
+  .drum { width: 30px; height: 36px; overflow: hidden; position: relative; border-radius: 2px;
+    background: linear-gradient(#000 0%, #2a2a2a 20%, #161616 50%, #2a2a2a 80%, #000 100%); }
+  .drum .strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  .drum .strip div { height: 36px; line-height: 36px; text-align: center; color: #f2f2f2;
+    font: 700 30px/36px "Helvetica Neue", Arial, sans-serif; }
+  .drum::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(rgba(0,0,0,.75) 0%, transparent 28%, transparent 72%, rgba(0,0,0,.75) 100%); }
+  .vm-unit { position: absolute; left: 268px; top: 112px; color: #eee; font: 700 30px/48px "Helvetica Neue", Arial, sans-serif; }
+  .vm-unit small { font-size: 24px; margin-right: 10px; position: relative; top: -2px; }
+  .vm-hook { position: absolute; top: 162px; width: 8px; height: 22px; border: 2px solid #8a8d8f; border-top: 0;
+    border-radius: 0 0 5px 5px; background: linear-gradient(90deg, #c8cacc, #f3f3f3); }
+  .vm-arrow { position: absolute; left: 150px; top: 216px; width: 126px; height: 12px; }
+  .vm-disc { position: absolute; left: 92px; top: 238px; width: 244px; height: 50px; }
+  .vm-pointer { position: absolute; left: 213px; top: 286px; width: 2px; height: 14px; background: #c4242a; }
+  .vm-fi { position: absolute; left: 374px; top: 260px; width: 36px; height: 36px; border: 2px solid #111; border-radius: 50%;
+    font: 700 16px/32px Arial, sans-serif; text-align: center; }
+  .vm-rule { position: absolute; left: 0; right: 30px; height: 2px; background: #1a1a1a; }
+  .vm-brand { position: absolute; left: 104px; top: 312px; font: 900 21px/1 "Arial Black", Arial, sans-serif; letter-spacing: .5px; }
+  .vm-brand small { display: block; font: 500 9.5px/1 Arial, sans-serif; letter-spacing: 1.2px; margin-top: 3px; }
+  .vm-sym { position: absolute; left: 296px; top: 310px; display: flex; align-items: center; gap: 8px; }
+  .vm-row { position: absolute; left: 104px; right: 96px; display: flex; justify-content: space-between;
+    font: 500 17px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: 1.6px; }
+  .vm-dot { position: absolute; top: 470px; width: 9px; height: 9px; background: #111; border-radius: 50%; }
+  .vm-glass { position: absolute; left: 26px; top: 26px; right: 26px; height: 588px; border-radius: 54px; pointer-events: none;
+    background: linear-gradient(115deg, rgba(255,255,255,.0) 30%, rgba(255,255,255,.18) 42%, rgba(255,255,255,.0) 52%),
+                linear-gradient(200deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 30%); }
+  .vm-cover { position: absolute; left: 92px; top: 626px; width: 376px; height: 170px; border-radius: 6px 6px 22px 22px;
+    background: linear-gradient(180deg, #a9b4a8 0%, #bcc6ba 12%, #b3beb1 70%, #9aa598 100%); border: 1px solid #7f8a7e;
+    box-shadow: 0 22px 30px rgba(0,0,0,.45), inset 0 -3px 6px rgba(0,0,0,.2); }
+  .vm-cover::before { content: ""; position: absolute; left: 22px; right: 22px; top: 18px; bottom: 26px; border-radius: 10px;
+    box-shadow: 0 0 0 3px rgba(255,255,255,.35), inset 0 0 0 2px rgba(0,0,0,.08); }
+  .vm-cover::after { content: ""; position: absolute; left: 182px; top: 4px; width: 10px; height: 22px; border-radius: 3px;
+    background: linear-gradient(90deg, #888, #ddd, #888); }
+  .vm-seal { position: absolute; left: 248px; top: -26px; width: 22px; height: 30px; }
+  .readout { position: absolute; left: 0; right: 0; text-align: center; font-size: 15px; color: rgba(255,255,255,.75);
+    text-shadow: 0 1px 2px rgba(0,0,0,.7); letter-spacing: .4px; }
+  .vm.note .readout { display: none; }
+  .vm-note { position: absolute; left: 112px; top: 822px; width: 336px; height: 204px; display: none;
+    transform: rotate(-2.4deg); filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
+  .vm.note .vm-note { display: block; }
+  .vm-note .paper { position: absolute; inset: 0; background-color: #fbfbf5;
+    background-image: linear-gradient(rgba(80,130,190,.32) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(80,130,190,.32) 1px, transparent 1px),
+                      linear-gradient(170deg, rgba(0,0,0,0) 60%, rgba(120,100,60,.08) 100%);
+    background-size: 16px 16px, 16px 16px, 100% 100%; background-position: 3px 2px, 3px 2px, 0 0; }
+  .vm-note .tape { position: absolute; left: 124px; top: -15px; width: 90px; height: 30px; transform: rotate(4deg);
+    background: linear-gradient(90deg, rgba(235,228,190,.75), rgba(245,240,210,.65));
+    clip-path: polygon(2% 8%, 0 30%, 3% 55%, 0 80%, 2% 100%, 98% 94%, 100% 70%, 97% 45%, 100% 20%, 98% 0); }
+  .vm-note .txt { position: absolute; left: 22px; top: 12px; right: 10px; color: #3e3e40; opacity: .88;
+    font: 20px/32px "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Dancing Script", cursive;
+    filter: url(#pencil); white-space: pre; }
+  .vm-note .txt div { height: 32px; }
+  .vm-note .txt span { display: inline-block; }
+
+  /* ================= LANDIS+GYR E360 ================= */
+  #lg { background: linear-gradient(180deg, #f4f5f6 0%, #e9ebec 70%, #dfe2e3 100%); }
+  .lg-wrap { display: flex; gap: 60px; align-items: center; }
+  .lg-wrap.col { flex-direction: column; gap: 40px; }
+  .e360 { width: 600px; height: 1000px; position: relative; font-family: Arial, Helvetica, sans-serif; color: #333; }
+  .e-body { position: absolute; left: 30px; top: 40px; width: 540px; height: 600px; border-radius: 10px;
+    background: linear-gradient(180deg, #f1f2f2 0%, #e8e9e9 100%);
+    box-shadow: 0 1px 0 #fff inset, 0 0 0 1px #cfd1d1, 0 10px 24px rgba(0,0,0,.12); }
+  .e-stripe { position: absolute; right: 0; top: 70px; width: 32px; height: 270px; background: linear-gradient(90deg,#a6c83a,#b9d94a);
+    border-radius: 2px 0 0 2px; }
+  .e-face { position: absolute; left: 0; top: 0; right: 32px; height: 520px; border-radius: 10px 0 0 0; }
+  .e-brand { position: absolute; left: 26px; top: 18px; font-size: 13px; line-height: 13px; color: #444; }
+  .e-brand b { font-weight: 400; }
+  .e-model { position: absolute; right: -10px; top: 20px; font: 700 20px Arial, sans-serif; color: #222; }
+  .e-lte { position: absolute; left: 28px; top: 72px; font: 700 11px Arial; color: #333; }
+  .e-btn { position: absolute; left: 22px; width: 48px; height: 48px; border-radius: 8px; cursor: pointer; border: 0; }
+  .e-btn.green { top: 90px; background: #c4dd4c; box-shadow: inset 0 0 0 4px #b3cf37, inset 0 0 0 7px #d4e86e, 0 1px 2px rgba(0,0,0,.25); }
+  .e-btn.green::after { content: ""; position: absolute; inset: 12px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #e3f28d, #bcd640); }
+  .e-btn.dark { background: #4a4b4c; box-shadow: inset 0 0 0 4px #3a3b3c, inset 0 0 0 6px #5b5c5d, 0 1px 2px rgba(0,0,0,.3); }
+  .e-btn.dark::after { content: ""; position: absolute; inset: 12px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #6a6b6c, #333); }
+  .e-btn:active { filter: brightness(.9); }
+  .e-lcd { position: absolute; left: 100px; top: 84px; width: 312px; height: 116px; border-radius: 3px; overflow: hidden;
+    background: linear-gradient(180deg, #b6f070 0%, #a3e85c 50%, #98e052 100%);
+    box-shadow: inset 0 0 0 1px #6f9d39, inset 0 2px 6px rgba(0,0,0,.18); }
+  .e-lcd svg { position: absolute; left: 0; top: 0; }
+  .e-small { position: absolute; font-size: 7.5px; color: #555; letter-spacing: .2px; white-space: nowrap; }
+  .e-tlabels { position: absolute; left: 288px; top: 204px; display: flex; gap: 17px; font-size: 9px; color: #444; }
+  .e-led { position: absolute; left: 230px; top: 216px; width: 18px; height: 10px; border-radius: 2px; background: #8e8f8f;
+    box-shadow: inset 0 0 0 1px #6b6c6c; }
+  .e-led.on { background: #ff3b2f; box-shadow: 0 0 10px 3px rgba(255,60,40,.85), inset 0 0 0 1px #c22; }
+  .e-ce { position: absolute; left: 100px; top: 244px; font: 700 15px Arial; color: #333; display: flex; align-items: center; gap: 4px; }
+  .e-ce .m { border: 1.5px solid #333; font: 700 12px Arial; padding: 0 2px; position: relative; top: 1px; }
+  .e-ce .n { font: 400 9px Arial; margin-left: 4px; }
+  .e-port { position: absolute; left: 418px; top: 222px; width: 92px; height: 110px; border-radius: 55px 0 0 55px;
+    background: linear-gradient(90deg, #e3e4e4, #ececec); box-shadow: inset 1px 0 0 #d2d3d3; }
+  .e-port .eye { position: absolute; left: 24px; top: 46px; width: 36px; height: 18px; border-radius: 9px; background: #6e6f70;
+    box-shadow: inset 0 0 0 3px #8c8d8e; }
+  .e-port .eye::after { content: ""; position: absolute; left: 6px; top: 4px; width: 24px; height: 10px; border-radius: 5px; background: #444; }
+  .e-dlms { position: absolute; left: 38px; top: 26px; font: italic 700 10px Arial; color: #444; }
+  .e-idis { position: absolute; left: 22px; top: 70px; font: italic 900 21px Arial; color: #444; letter-spacing: -.5px; }
+  .e-idis small { font: italic 400 8px Arial; letter-spacing: 0; }
+  .e-reg { position: absolute; left: 30px; top: 94px; font: italic 7px Arial; color: #555; }
+  .e-barcode { position: absolute; left: 100px; top: 356px; width: 196px; height: 44px; background: #fff; padding: 4px 6px; }
+  .e-barcode .bars { height: 22px; display: flex; }
+  .e-barcode .bars i { display: block; height: 100%; background: #222; }
+  .e-barcode .num { font: 15px "Consolas", monospace; letter-spacing: 1px; color: #222; margin-top: 1px; }
+  .e-qr { position: absolute; left: 330px; top: 356px; width: 44px; height: 44px; background: #fff; padding: 3px; }
+  .e-icons { position: absolute; left: 398px; top: 392px; display: flex; gap: 10px; font: 13px Arial; color: #444; align-items: center; }
+  .e-seal { position: absolute; left: 236px; top: 452px; width: 140px; height: 40px; }
+  .e-cover { position: absolute; left: 30px; top: 640px; width: 540px; height: 300px; border-radius: 0 0 8px 8px;
+    background: linear-gradient(180deg, #d9dbdb 0%, #e6e7e7 6%, #e4e5e5 100%);
+    box-shadow: 0 0 0 1px #cfd1d1, 0 18px 30px rgba(0,0,0,.08); }
+  .e-cover::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px;
+    background: linear-gradient(180deg, rgba(0,0,0,.10), transparent); }
+  .e-cover .tab { position: absolute; top: 4px; width: 12px; height: 10px; border: 1px solid #b9bbbb; border-top: 0; }
+  .e-reflect { position: absolute; left: 30px; top: 942px; width: 540px; height: 60px; border-radius: 0 0 8px 8px;
+    background: linear-gradient(180deg, rgba(200,203,204,.35), rgba(240,241,242,0)); }
+
+  /* LCD-näyttötaulu (vaiheet) */
+  .panel { width: 520px; border-radius: 16px; position: relative; padding: 26px 28px;
+    background: #e4e6e6; box-shadow: 0 0 0 1px #cfd1d1, 0 10px 24px rgba(0,0,0,.12); font-family: Arial, sans-serif; color: #333; }
+  .panel h2 { margin: 0 0 14px; font: 700 15px Arial; letter-spacing: 1px; color: #555; text-transform: uppercase; }
+  .panel .lcd { border-radius: 6px; padding: 16px 18px; background: linear-gradient(180deg, #b6f070 0%, #a3e85c 55%, #98e052 100%);
+    box-shadow: inset 0 0 0 1px #6f9d39, inset 0 3px 10px rgba(0,0,0,.18); color: #1b2a0e; }
+  .pgrid { display: grid; grid-template-columns: 44px 1fr 1fr 1fr; align-items: center; row-gap: 10px; column-gap: 6px; }
+  .pgrid .h { font: 700 11px Arial; text-align: right; color: #2c4214; letter-spacing: .5px; }
+  .pgrid .l { font: 700 17px Arial; color: #1b2a0e; }
+  .pgrid .v { text-align: right; }
+  .pgrid .v svg { height: 30px; }
+  .ptot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding-top: 14px;
+    border-top: 1px dashed rgba(27,42,14,.35); }
+  .ptot .k { font: 700 12px Arial; color: #2c4214; letter-spacing: .5px; }
+  .ptot .k b { display: block; font-size: 17px; color: #1b2a0e; letter-spacing: 0; }
+  .ptot svg { height: 40px; }
+  .ptot .u { font: 700 15px Arial; width: 44px; text-align: left; margin-left: 6px; }
+  .panel .foot { margin-top: 14px; font-size: 12px; color: #666; display: flex; justify-content: space-between; }
+
+  .seg .on  { fill: #16220c; }
+  .seg .off { fill: rgba(20,40,5,.07); }
+
+  /* ---------- Asetukset ---------- */
+  dialog { border: 0; border-radius: 14px; padding: 0; background: #26282b; color: var(--txt); width: min(520px, 94vw);
+    box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .dlg { padding: 22px 24px; }
+  .dlg h3 { margin: 0 0 16px; font-size: 18px; }
+  .dlg label { display: block; font-size: 13px; color: var(--mut); margin: 12px 0 5px; }
+  .dlg input[type=text], .dlg input[type=number], .dlg select { width: 100%; padding: 9px 10px; border-radius: 8px;
+    border: 1px solid #44474b; background: #1c1d1f; color: var(--txt); font: inherit; font-size: 15px; }
+  .dlg .row { display: flex; gap: 12px; }
+  .dlg .row > div { flex: 1; }
+  .dlg .chk { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--txt); font-size: 14px; }
+  .dlg .hint { font-size: 12px; color: var(--mut); margin-top: 6px; line-height: 1.45; }
+  .dlg code { background: #1c1d1f; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .dlg .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
+  .dlg button { padding: 9px 16px; border-radius: 8px; border: 0; font: inherit; font-size: 14px; cursor: pointer;
+    background: var(--ui2); color: var(--txt); }
+  .dlg button.pri { background: var(--acc); color: #1a2208; font-weight: 600; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px;
+    border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; }
+  .toast.on { opacity: 1; }
+  @media (max-width: 640px) { header h1 { display: none; } .status .txt { max-width: 34vw; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Sähkömittari</h1>
+  <div class="seg-ctl" role="tablist">
+    <button id="tabValmet" data-view="valmet">Valmet</button>
+    <button id="tabLg" data-view="lg">Landis+Gyr</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="status" title="" style="cursor:pointer" onclick="openSettings()"><div class="dot" id="dot"></div><span class="txt" id="statusTxt">Käynnistetään…</span></div>
+  <button class="iconbtn" id="btnSettings" title="Asetukset">⚙</button>
+</header>
+
+<main>
+  <!-- ===== VALMET ===== -->
+  <section class="view" id="valmet">
+    <div class="stage" id="vmStage">
+      <div class="vm">
+        <svg class="vm-seal" viewBox="0 0 22 30" style="left:258px;top:-22px;position:absolute">
+          <path d="M11 30 C11 22 6 18 8 10" stroke="#777" stroke-width="1.5" fill="none"/>
+          <circle cx="9" cy="8" r="7" fill="#9c9c9c" stroke="#6d6d6d"/><circle cx="9" cy="8" r="3" fill="#7d7d7d"/>
+        </svg>
+        <div class="vm-cover"></div>
+        <div class="vm-frame"></div>
+        <div class="vm-rim"></div>
+        <div class="vm-plate">
+          <div class="vm-slot" style="left:34px"></div>
+          <div class="vm-slot" style="left:370px"></div>
+          <div class="vm-band"></div>
+          <div class="vm-counter" id="odo"></div>
+          <div class="vm-unit"><small>=</small>kWh</div>
+          <div class="vm-hook" style="left:84px"></div>
+          <div class="vm-hook" style="left:332px"></div>
+          <svg class="vm-arrow" viewBox="0 0 126 12">
+            <path d="M2 6 H116" stroke="#111" stroke-width="2"/>
+            <path d="M126 6 L112 1 L115 6 L112 11 Z" fill="#111"/>
+            <path d="M0 2 L10 6 L0 10 M5 2 L15 6 L5 10" stroke="#111" stroke-width="1.5" fill="none"/>
+          </svg>
+          <canvas class="vm-disc" id="disc" width="244" height="50"></canvas>
+          <div class="vm-pointer"></div>
+          <div class="vm-fi">FI</div>
+          <div class="vm-rule" style="top:300px"></div>
+          <div class="vm-brand">VALMET<small>MADE IN FINLAND</small></div>
+          <div class="vm-sym">
+            <svg width="8" height="26" viewBox="0 0 8 26"><path d="M4 0 V18" stroke="#111" stroke-width="2"/><circle cx="4" cy="22" r="2.2" fill="#111"/></svg>
+            <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" stroke="#111" stroke-width="1.8" fill="none"/><circle cx="15" cy="15" r="8" stroke="#111" stroke-width="1.8" fill="none"/></svg>
+          </div>
+          <div class="vm-rule" style="top:350px"></div>
+          <div class="vm-row" style="top:357px"><span>Y8</span><span id="vmSerial">- - - - - - -</span></div>
+          <div class="vm-rule" style="top:380px; height:1.5px"></div>
+          <div class="vm-row" style="top:388px"><span>220 V</span><span>15 – 60 A</span></div>
+          <div class="vm-rule" style="top:411px; height:1.5px"></div>
+          <div class="vm-row" style="top:418px"><span>50 Hz</span><span id="vmConst">300 r/kWh</span></div>
+          <div class="vm-rule" style="top:441px; height:1.5px"></div>
+          <div class="vm-row" style="top:448px"><span>1000</span><span>1985</span></div>
+          <div class="vm-rule" style="top:471px; height:1.5px"></div>
+          <div class="vm-dot" style="left:120px; top:494px"></div>
+          <div class="vm-dot" style="left:338px; top:494px"></div>
+        </div>
+        <div class="vm-glass"></div>
+        <div class="readout" id="vmReadout" style="top:812px">–</div>
+        <div class="vm-note" id="vmNote"><div class="paper" id="notePaper"><div class="txt" id="noteTxt"></div></div><div class="tape"></div></div>
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+          <filter id="pencil" x="-5%" y="-10%" width="110%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4" result="n"/>
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="1.7" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+            <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.9" result="grain"/>
+            <feComposite in="rough" in2="grain" operator="in"/>
+          </filter>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== LANDIS+GYR ===== -->
+  <section class="view" id="lg">
+    <div class="stage" id="lgStage">
+      <div class="lg-wrap" id="lgWrap">
+        <div class="e360">
+          <div class="e-cover">
+            <div class="tab" style="left:330px"></div><div class="tab" style="left:350px"></div>
+          </div>
+          <div class="e-reflect"></div>
+          <svg style="position:absolute;left:258px;top:6px" width="70" height="40" viewBox="0 0 70 40">
+            <rect x="22" y="8" width="18" height="34" rx="3" fill="#d6d8d8" stroke="#b9bbbb"/>
+            <rect x="10" y="14" width="44" height="10" rx="5" fill="#e3e4e4" stroke="#b9bbbb"/>
+            <circle cx="56" cy="19" r="4" fill="#ccc" stroke="#aaa"/>
+          </svg>
+          <div class="e-body">
+            <div class="e-stripe"></div>
+            <div class="e-face">
+              <div class="e-brand">Landis<br><b>&nbsp;&nbsp;Gyr</b><sup style="font-size:9px">+</sup></div>
+              <div class="e-model" style="right:16px">E360</div>
+              <div class="e-lte">LTE</div>
+              <button class="e-btn green" id="btnScroll" title="Selaa näyttöä"></button>
+              <div style="position:absolute;left:6px;top:264px;width:22px;height:40px;border-radius:5px;background:#f3f3f3;box-shadow:0 0 0 1px #c9cbcb"></div>
+              <button class="e-btn dark" style="top:258px" title="Selaa näyttöä" id="btnScroll2"></button>
+              <button class="e-btn dark" style="top:340px" title="Palaa alkuun" id="btnHome"></button>
+              <div class="e-small" style="left:30px;top:396px;font-size:12px">⏻ &nbsp;⚠</div>
+
+              <div class="e-small" style="left:100px;top:72px" id="lgType">E360-AM3D D3D.82-L1 P1 WW D3 23.110 52</div>
+              <div class="e-small" style="left:300px;top:72px">Landis+Gyr &nbsp;·&nbsp; HAN P1</div>
+              <div class="e-lcd" id="lcd"></div>
+              <div class="e-small" style="left:100px;top:218px">1000 imp/kWh·Cl. B</div>
+              <div class="e-small" style="left:100px;top:208px;font-size:7px">T15588</div>
+              <div class="e-led" id="led"></div>
+              <div class="e-tlabels"><span>T1</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span></div>
+              <div class="e-ce">C&nbsp;E <span class="m">M21</span><span class="n">1259</span></div>
+              <div class="e-port"><div class="e-dlms">◖dlms</div><div class="eye"></div><div class="e-idis">iDiS <small>2DLM</small></div><div class="e-reg">Reg No: 0000</div></div>
+              <div class="e-small" style="left:100px;top:300px">0,25 - 5(100)A &nbsp;&nbsp; 3x230/400 V &nbsp;&nbsp; 50 Hz &nbsp;&nbsp; -40°C ... +70°C &nbsp; IP54</div>
+              <div class="e-small" style="left:100px;top:318px" id="lgSerial">No. 12345678 &nbsp;&nbsp; 2021 &nbsp;&nbsp; XXXXX &nbsp;&nbsp; UC3 6 kV &nbsp;&nbsp; IEC 62052-31</div>
+              <div class="e-barcode"><div class="bars" id="bars"></div><div class="num" id="bcNum">E360</div></div>
+              <div class="e-qr" id="qr"></div>
+              <div class="e-icons"><span style="border:1.5px solid #444;width:13px;height:13px;display:inline-block"></span><span>⑂</span><span>⇉</span><span style="font-style:italic;font-weight:700">M-Bus</span></div>
+              <svg class="e-seal" viewBox="0 0 140 40">
+                <path d="M0 20 Q35 14 52 19 M140 20 Q105 14 88 19" stroke="#b4b6b6" stroke-width="2" fill="none"/>
+                <circle cx="70" cy="20" r="18" fill="#efefef" stroke="#c4c6c6" stroke-width="1.5"/>
+                <path d="M70 10 V28" stroke="#a7a9a9" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Näyttötaulu · vaihekohtaiset arvot</h2>
+          <div class="lcd">
+            <div class="pgrid">
+              <div></div><div class="h">U&nbsp;/&nbsp;V</div><div class="h">I&nbsp;/&nbsp;A</div><div class="h">P&nbsp;/&nbsp;kW</div>
+              <div class="l">L1</div><div class="v" id="u1"></div><div class="v" id="i1"></div><div class="v" id="p1"></div>
+              <div class="l">L2</div><div class="v" id="u2"></div><div class="v" id="i2"></div><div class="v" id="p2"></div>
+              <div class="l">L3</div><div class="v" id="u3"></div><div class="v" id="i3"></div><div class="v" id="p3"></div>
+            </div>
+            <div class="ptot"><div class="k"><b>ΣP</b>TEHO NYT</div><div style="display:flex;align-items:center"><span id="pt"></span><span class="u">kW</span></div></div>
+            <div class="ptot"><div class="k"><b>1.8.0</b>OSTO YHT.</div><div style="display:flex;align-items:center"><span id="et"></span><span class="u">kWh</span></div></div>
+            <div class="ptot" id="expRow"><div class="k"><b>2.8.0</b>MYYNTI YHT.</div><div style="display:flex;align-items:center"><span id="ex"></span><span class="u">kWh</span></div></div>
+          </div>
+          <div class="foot"><span id="pfootL">–</span><span id="pfootR"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===== Asetukset ===== -->
+<dialog id="dlg">
+  <form class="dlg" method="dialog" id="form">
+    <h3>Asetukset</h3>
+    <label for="fPreset">P1-lukijan tyyppi</label>
+    <select id="fPreset">
+      <option value="hw">HomeWizard P1 -mittari (JSON, /api/v1/data)</option>
+      <option value="bridge">P1-silta / raaka telegrammi (p1_bridge.py, /data)</option>
+      <option value="custom">Muu laite (oma polku, tunnistetaan automaattisesti)</option>
+    </select>
+    <div class="row">
+      <div style="flex:2">
+        <label for="fHost">IP-osoite tai nimi (portti valinnainen)</label>
+        <input type="text" id="fHost" placeholder="esim. 192.168.1.50 tai 192.168.1.50:8080" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="fPath">Polku</label>
+        <input type="text" id="fPath" placeholder="/api/v1/data" spellcheck="false">
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="fInt">Päivitysväli (s)</label><input type="number" id="fInt" min="1" max="60" step="1"></div>
+      <div><label for="fConst">Valmet-kiekko (r/kWh)</label><input type="number" id="fConst" min="10" max="2000" step="1"></div>
+      <div><label for="fImp">L+G LED (imp/kWh)</label><input type="number" id="fImp" min="100" max="10000" step="100"></div>
+    </div>
+    <label for="fSerial">Mittarin sarjanumero</label>
+    <input type="text" id="fSerial" placeholder="haetaan HAN-väylästä" autocomplete="off" spellcheck="false">
+    <div class="hint" id="serialHint">Sarjanumero luetaan HAN-väylästä (OBIS 96.1.0), jos mittari lähettää sen.
+      Kaikki mittarit eivät lähetä: silloin voit kirjoittaa sen tähän mittarin kilvestä.</div>
+    <label class="chk"><input type="checkbox" id="fNote"> Ruutupaperilappu Valmetin alla (lukemat lyijykynällä)</label>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="fDemo"> Demotila (simuloitu kulutus, ei laitetta)</label>
+    <div class="hint" id="httpsHint" style="display:none;color:#e8c46a">Mittari toimii vain samassa kotiverkossa kuin
+      HomeWizard. Kun selain kysyy lupaa <b>käyttää lähiverkon laitteita</b>, valitse Salli. Toimii Chromella
+      (Android, Windows, Mac). iPhonen selaimet eivät salli tätä.</div>
+    <div class="hint">HomeWizardin IP-osoitteen löydät kotireitittimen laitelistasta. Tarkista, että
+      HomeWizard Energy -sovelluksessa on <i>Paikallinen API</i> päällä.
+      Osoite tallentuu tähän selaimeen. Jakolinkki sisältää osoitteen, joten saman tiedoston voi avata
+      toisella koneella: <code>index.html?ip=192.168.1.50</code>. Jos selain estää haun (CORS), käytä mukana tulevaa
+      <code>p1_bridge.py</code>-siltaa, ks. README.</div>
+    <div class="btns">
+      <button type="button" id="btnShare">Kopioi jakolinkki</button>
+      <button type="button" id="btnCancel">Peruuta</button>
+      <button type="submit" class="pri" id="btnSave">Tallenna</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Asetukset: localStorage + URL-parametrit (?ip=…&path=…&view=…&demo=1)
+   ===================================================================== */
+const LS_KEY = "sahkomittari.v1";
+let firstRun = false;
+const PAGE_HTTPS = location.protocol === "https:";
+// Onko osoite kotiverkossa (yksityinen IP tai .local-nimi)?
+const hostOf = h => { try { return new URL(/^https?:\/\//i.test(h) ? h : "http://" + h).hostname; } catch (e) { return ""; } };
+const isLocalHost = h => {
+  const n = hostOf(h);
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(n) || n === "localhost" ||
+    /\.local$/i.test(n) || /^\[(::1|f[cd])/i.test(n);
+};
+const PRESET_PATH = { hw: "/api/v1/data", bridge: "/data", custom: "" };
+const DEF = { preset: "hw", host: "", path: "/api/v1/data", interval: 2, ferraris: 300, imp: 1000, demo: false, view: "valmet",
+  serial: "", note: true };
+
+function loadSettings() {
+  let s = { ...DEF };
+  try {
+    const saved = localStorage.getItem(LS_KEY);
+    if (saved) Object.assign(s, JSON.parse(saved)); else firstRun = true;
+  } catch (e) {}
+  const q = new URLSearchParams(location.search);
+  if (q.has("ip") || q.has("host")) { s.host = q.get("ip") || q.get("host"); s.demo = false; }
+  if (q.has("path")) s.path = q.get("path");
+  if (q.has("type") && PRESET_PATH[q.get("type")] !== undefined) {
+    s.preset = q.get("type"); if (!q.has("path")) s.path = PRESET_PATH[s.preset];
+  }
+  if (q.has("view")) s.view = q.get("view") === "lg" ? "lg" : "valmet";
+  if (q.has("demo")) s.demo = q.get("demo") !== "0";
+  if (q.has("interval")) s.interval = +q.get("interval") || s.interval;
+  if (q.has("rkwh")) s.ferraris = +q.get("rkwh") || s.ferraris;
+  // Jos sivu tarjoillaan p1_bridge.py:stä eikä osoitetta ole annettu, käytetään samaa palvelinta
+  if (q.toString()) firstRun = false;
+  if (!s.host && location.protocol === "http:" && !q.has("demo")) {
+    s.host = location.host; s.preset = "bridge"; s.path = "/data";
+  }
+  if (!s.host) s.demo = true;
+  return s;
+}
+function saveSettings() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
+let S = loadSettings();
+
+/* =====================================================================
+   Datan jäsennys: HomeWizard JSON, OBIS/DSMR-telegrammi, OBIS-avaimilla JSON
+   Normalisoitu muoto: { p, pImp, pExp, eImp, eExp, ph:[{u,i,p}×3], id }
+   (tehot kW, energiat kWh, positiivinen p = osto verkosta)
+   ===================================================================== */
+const num = v => (v === undefined || v === null || v === "" || isNaN(+v)) ? null : +v;
+
+function parsePayload(txt) {
+  const t = txt.trim();
+  if (t.startsWith("{") || t.startsWith("[")) return parseJson(JSON.parse(t));
+  return parseTelegram(t);
+}
+
+function parseJson(o) {
+  if (Array.isArray(o)) o = o[0] || {};
+  if ("active_power_w" in o || "total_power_import_kwh" in o || "total_power_import_t1_kwh" in o) {
+    const ph = [1, 2, 3].map(n => ({
+      u: num(o[`active_voltage_l${n}_v`]),
+      i: num(o[`active_current_l${n}_a`]),
+      p: num(o[`active_power_l${n}_w`]) !== null ? o[`active_power_l${n}_w`] / 1000 : null,
+    }));
+    ph.forEach(x => { if (x.i !== null && x.p !== null && x.p < 0) x.i = -Math.abs(x.i); });
+    let eImp = num(o.total_power_import_kwh);
+    if (eImp === null) eImp = (num(o.total_power_import_t1_kwh) || 0) + (num(o.total_power_import_t2_kwh) || 0);
+    let eExp = num(o.total_power_export_kwh);
+    if (eExp === null && "total_power_export_t1_kwh" in o) eExp = (num(o.total_power_export_t1_kwh) || 0) + (num(o.total_power_export_t2_kwh) || 0);
+    const p = num(o.active_power_w) !== null ? o.active_power_w / 1000 : ph.reduce((a, x) => a + (x.p || 0), 0);
+    return { p, pImp: Math.max(p, 0), pExp: Math.max(-p, 0), eImp, eExp, ph,
+      serial: cleanSerial(o.unique_id), model: o.meter_model || null };
+  }
+  if (typeof o.telegram === "string") return parseTelegram(o.telegram);
+  // Litteä JSON, jonka avaimissa on OBIS-koodit (esim. "1-0:1.7.0" tai "1.7.0")
+  const flat = {};
+  (function walk(x, pre) {
+    for (const [k, v] of Object.entries(x)) {
+      if (v && typeof v === "object" && !Array.isArray(v) && !("value" in v)) walk(v, k);
+      else flat[k] = v;
+    }
+  })(o, "");
+  const m = {};
+  for (const [k, v] of Object.entries(flat)) {
+    const mm = k.match(/(\d+)\.(\d+)\.(\d+)/);
+    if (!mm) continue;
+    let val = v, unit = "";
+    if (v && typeof v === "object") { val = v.value; unit = v.unit || ""; }
+    if (typeof val === "string" && val.includes("*")) [val, unit] = val.split("*");
+    m[`${mm[1]}.${mm[2]}.${mm[3]}`] = { v: parseFloat(val), raw: String(val), unit };
+  }
+  if (Object.keys(m).length) return fromObis(m);
+  throw new Error("Tuntematon JSON-muoto");
+}
+
+function parseTelegram(t) {
+  const m = {};
+  // Vain mittarin omat kanavat (0-0 ja 1-0). M-Bus-laitteet (0-1:, 0-2: …, esim. kaasumittarin
+  // 0-1:96.1.0) ohitetaan, ettei niiden tunniste sekoitu sähkömittarin sarjanumeroon.
+  const re = /\b(?:0-0|1-0):(\d+\.\d+\.\d+)((?:\([^)]*\))+)/g;
+  let r;
+  while ((r = re.exec(t))) {
+    const groups = r[2].match(/\(([^)]*)\)/g);
+    const last = groups[groups.length - 1].slice(1, -1);
+    const [v, unit = ""] = last.split("*");
+    m[r[1]] = { v: parseFloat(v), raw: last, unit };
+  }
+  if (!Object.keys(m).length) throw new Error("Vastauksesta ei löytynyt OBIS-arvoja");
+  const head = t.match(/^\s*\/(\S+)/);               // esim. "/LGF5E360" = valmistaja + malli
+  return fromObis(m, head ? head[1].replace(/\\/g, " ") : null);
+}
+
+// Sarjanumero HAN-väylästä (0-0:96.1.0 / 96.1.1, DSMR:ssä usein heksakoodattuna ASCII:na).
+// Palauttaa null, jos arvo ei näytä sarjanumerolta (esim. HomeWizardin "GID_3").
+function cleanSerial(s) {
+  if (s === null || s === undefined) return null;
+  s = String(s).trim();
+  if (/^([0-9a-f]{2}){6,}$/i.test(s)) {
+    const a = s.match(/../g).map(h => parseInt(h, 16));
+    if (a.every(c => c >= 32 && c < 127)) s = String.fromCharCode(...a).trim();
+  }
+  s = s.replace(/[^\w\-]/g, "");
+  return s.length >= 6 && /\d{4,}/.test(s) ? s : null;
+}
+
+function fromObis(m, model = null) {
+  const get = (code, kind) => {
+    const x = m[code]; if (!x || isNaN(x.v)) return null;
+    const u = (x.unit || "").toLowerCase();
+    if (kind === "P") return u === "w" ? x.v / 1000 : x.v;           // → kW
+    if (kind === "E") return u === "wh" ? x.v / 1000 : x.v;          // → kWh
+    return x.v;
+  };
+  const sum = (...c) => { const v = c.map(k => get(k, "E")).filter(x => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+  const eImp = get("1.8.0", "E") ?? sum("1.8.1", "1.8.2");
+  const eExp = get("2.8.0", "E") ?? sum("2.8.1", "2.8.2");
+  const codes = [[32, 31, 21, 22], [52, 51, 41, 42], [72, 71, 61, 62]];
+  const ph = codes.map(([u, i, pi, pe]) => {
+    const a = get(`${pi}.7.0`, "P"), b = get(`${pe}.7.0`, "P");
+    const p = a === null && b === null ? null : (a || 0) - (b || 0);
+    let cur = get(`${i}.7.0`);
+    if (cur !== null && p !== null && p < 0) cur = -Math.abs(cur);
+    return { u: get(`${u}.7.0`), i: cur, p };
+  });
+  const pImp = get("1.7.0", "P"), pExp = get("2.7.0", "P");
+  let p = (pImp === null && pExp === null) ? ph.reduce((a, x) => a + (x.p || 0), 0) : (pImp || 0) - (pExp || 0);
+  const serial = cleanSerial(m["96.1.0"]?.raw) || cleanSerial(m["96.1.1"]?.raw);
+  return { p, pImp: Math.max(p, 0), pExp: Math.max(-p, 0), eImp, eExp, ph, serial, model };
+}
+
+/* =====================================================================
+   Demotila: suomalainen omakotitalo (sauna, vedenkeitin, liesi, aurinkopaneelit)
+   ===================================================================== */
+const demo = {
+  eImp: 23985.42, eExp: 812.3, t: performance.now(),
+  loads: [
+    { name: "Sauna", w: [2000, 2000, 2000], on: false, p: 0.004, dur: [600, 1500] },
+    { name: "Vedenkeitin", w: [2000, 0, 0], on: false, p: 0.02, dur: [60, 150] },
+    { name: "Liesi", w: [0, 1200, 1500], on: false, p: 0.01, dur: [300, 900] },
+    { name: "Pesukone", w: [0, 0, 1900], on: false, p: 0.006, dur: [400, 1200] },
+    { name: "Jääkaappi", w: [0, 120, 0], on: true, p: 0.05, dur: [200, 600] },
+    { name: "Aurinkopaneelit", w: [-900, -900, -900], on: false, p: 0.004, dur: [120, 400] },
+  ],
+  step() {
+    const now = performance.now(), dt = Math.min((now - this.t) / 1000, 10); this.t = now;
+    for (const l of this.loads) {
+      if (l.on) { l.left -= dt; if (l.left <= 0) l.on = false; }
+      else if (Math.random() < l.p * dt) { l.on = true; l.left = l.dur[0] + Math.random() * (l.dur[1] - l.dur[0]); }
+    }
+    const base = [180, 140, 160];
+    const ph = [0, 1, 2].map(k => {
+      let w = base[k] + Math.random() * 40;
+      for (const l of this.loads) if (l.on) w += l.w[k] * (0.97 + Math.random() * 0.06);
+      const u = 229 + Math.random() * 4 - (w > 1500 ? 2 : 0);
+      return { u, i: w / u * (w < 0 ? 1 : 1), p: w / 1000 };
+    });
+    const p = ph.reduce((a, x) => a + x.p, 0);
+    if (p > 0) this.eImp += p * dt / 3600; else this.eExp += -p * dt / 3600;
+    return { p, pImp: Math.max(p, 0), pExp: Math.max(-p, 0), eImp: Math.floor(this.eImp * 1000) / 1000,
+      eExp: Math.floor(this.eExp * 1000) / 1000, ph, serial: null, model: null,
+      demoLoads: this.loads.filter(l => l.on).map(l => l.name) };
+  },
+};
+
+/* =====================================================================
+   Haku
+   ===================================================================== */
+const st = { d: null, at: 0, err: null, shown: null, disc: 0, ledE: 0, ledUntil: 0 };
+
+function buildUrl() {
+  let h = S.host.trim();
+  if (!/^https?:\/\//i.test(h)) h = "http://" + h;
+  h = h.replace(/\/+$/, "");
+  let p = (S.path || "").trim();
+  if (p && !p.startsWith("/")) p = "/" + p;
+  return h + p;
+}
+
+let pollTimer = null, pollGen = 0;
+async function poll() {
+  const gen = ++pollGen;
+  clearTimeout(pollTimer);
+  try {
+    let d;
+    if (S.demo) d = demo.step();
+    else {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 6000);
+      const opts = { cache: "no-store", signal: ctrl.signal };
+      // https-sivulta (GitHub Pages) http-laitteeseen kotiverkossa: Chrome sallii tämän
+      // Local Network Access -luvalla, kun pyyntö merkitään paikalliseksi.
+      if (PAGE_HTTPS && isLocalHost(S.host)) opts.targetAddressSpace = "local";
+      const res = await fetch(buildUrl(), opts);
+      clearTimeout(to);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      d = parsePayload(await res.text());
+    }
+    if (gen !== pollGen) return;
+    onData(d);
+  } catch (e) {
+    if (gen !== pollGen) return;
+    st.err = e.name === "AbortError" ? "Aikakatkaisu" :
+      (e instanceof TypeError ? (PAGE_HTTPS && !/^https:/i.test(S.host)
+        ? "Ei yhteyttä – salli lähiverkon käyttö tai tarkista IP" : "Ei yhteyttä (verkko tai CORS)") : e.message);
+  }
+  updateStatus();
+  pollTimer = setTimeout(poll, (S.demo ? 1 : Math.max(1, S.interval)) * 1000);
+}
+
+function onData(d) {
+  st.d = d; st.at = Date.now(); st.err = null;
+  if (d.eImp !== null && d.eImp !== undefined) {
+    if (st.shown === null || Math.abs(d.eImp - st.shown) > 0.5) st.shown = d.eImp;  // ensimmäinen lukema / iso hyppy
+    else if (d.eImp > st.shown) st.shown = d.eImp;                                  // laskuri ei koskaan pyöri taaksepäin
+  }
+  renderLgPanel();
+}
+
+function updateStatus() {
+  const dot = document.getElementById("dot"), tx = document.getElementById("statusTxt");
+  const stale = st.at && Date.now() - st.at > Math.max(15000, S.interval * 5000);
+  if (S.demo && !S.host) { dot.className = "dot demo"; tx.textContent = "Demotila – aseta oman mittarisi IP ⚙-napista"; }
+  else if (S.demo) { dot.className = "dot demo"; tx.textContent = "Demotila" + (st.d?.demoLoads?.length ? " · " + st.d.demoLoads.join(", ") : ""); }
+  else if (st.err || stale) { dot.className = "dot err"; tx.textContent = `${S.host}: ${st.err || "ei tuoreita tietoja"}`; }
+  else if (st.at) { dot.className = "dot ok"; tx.textContent = `${S.host} · ${new Date(st.at).toLocaleTimeString("fi-FI")}`; }
+  else { dot.className = "dot"; tx.textContent = `Yhdistetään ${S.host}…`; }
+  tx.parentElement.title = S.demo ? "Simuloitu data" : buildUrl();
+}
+setInterval(updateStatus, 2000);
+
+/* =====================================================================
+   7-segmenttinäyttö (SVG)
+   ===================================================================== */
+const SEGMAP = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc",
+  "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "", "E": "adefg", "r": "eg", "P": "abefg", "L": "def", "U": "bcdef", "o": "cdeg" };
+const SEGP = (() => {
+  const L = 1.6, R = 10.4, T = 1.4, M = 10, B = 18.6, t = 1.9, g = 0.35;
+  const H = (x1, x2, y) => `${x1},${y} ${x1 + t / 2},${y - t / 2} ${x2 - t / 2},${y - t / 2} ${x2},${y} ${x2 - t / 2},${y + t / 2} ${x1 + t / 2},${y + t / 2}`;
+  const V = (x, y1, y2) => `${x},${y1} ${x + t / 2},${y1 + t / 2} ${x + t / 2},${y2 - t / 2} ${x},${y2} ${x - t / 2},${y2 - t / 2} ${x - t / 2},${y1 + t / 2}`;
+  return { a: H(L + g, R - g, T), g: H(L + g, R - g, M), d: H(L + g, R - g, B),
+    f: V(L, T + g, M - g), b: V(R, T + g, M - g), e: V(L, M + g, B - g), c: V(R, M + g, B - g) };
+})();
+function seg7(str, n) {
+  const cells = [];
+  for (const ch of str) {
+    if (ch === "." || ch === ",") { if (cells.length) cells[cells.length - 1].dp = true; }
+    else cells.push({ ch, dp: false });
+  }
+  while (cells.length < n) cells.unshift({ ch: " ", dp: false });
+  const W = cells.length * 13 + 2;
+  let s = `<svg class="seg" viewBox="0 0 ${W} 20" preserveAspectRatio="xMaxYMid meet" style="aspect-ratio:${W}/20">`;
+  cells.forEach((c, i) => {
+    const on = SEGMAP[c.ch] ?? "";
+    s += `<g transform="translate(${i * 13 + 2} 0) skewX(-5)">`;
+    for (const k of "abcdefg") s += `<polygon points="${SEGP[k]}" class="${on.includes(k) ? "on" : "off"}"/>`;
+    s += `<circle cx="12.2" cy="18.6" r="1.05" class="${c.dp ? "on" : "off"}"/></g>`;
+  });
+  return s + "</svg>";
+}
+function fmt7(v, intD, dec, zeros = false) {
+  if (v === null || v === undefined || !isFinite(v)) return "-".repeat(intD) + (dec ? "." + "-".repeat(dec) : "");
+  const neg = v < 0 && Math.abs(v) >= 0.5 * Math.pow(10, -dec);
+  let [ip, fp] = Math.abs(v).toFixed(dec).split(".");
+  const room = intD - (neg ? 1 : 0);
+  if (ip.length > room) ip = ip.slice(-room);
+  if (zeros) ip = ip.padStart(room, "0");
+  ip = ((neg ? "-" : "") + ip).padStart(intD, " ");
+  return fp ? ip + "." + fp : ip;
+}
+const fi = (v, d) => v === null || v === undefined ? "–" : v.toLocaleString("fi-FI", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/* =====================================================================
+   VALMET: rullalaskuri + Ferraris-kiekko
+   ===================================================================== */
+const DRUMS = 5, DRUM_H = 36;
+const odo = document.getElementById("odo");
+const strips = [];
+for (let i = 0; i < DRUMS; i++) {
+  const d = document.createElement("div"); d.className = "drum";
+  const s = document.createElement("div"); s.className = "strip";
+  s.innerHTML = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<div>${n}</div>`).join("");
+  d.appendChild(s); odo.appendChild(d); strips.unshift(s); // strips[0] = ykköset
+}
+function setOdometer(v) {
+  const n = ((v % 1e5) + 1e5) % 1e5;
+  for (let k = 0; k < DRUMS; k++) {
+    const pk = Math.pow(10, k);
+    let pos;
+    if (k === 0) pos = n % 10;
+    else {
+      const rem = n % pk, base = Math.floor(n / pk) % 10;
+      pos = base + (rem > pk - 1 ? rem - (pk - 1) : 0);
+    }
+    strips[k].style.transform = `translateY(${-pos * DRUM_H}px)`;
+  }
+}
+
+const disc = document.getElementById("disc"), dctx = disc.getContext("2d");
+function setupDisc() {
+  const dpr = Math.max(2, window.devicePixelRatio || 1);
+  disc.width = 244 * dpr; disc.height = 50 * dpr;
+  dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function drawDisc(angle) {
+  const w = 244, h = 50, c = dctx;
+  c.clearRect(0, 0, w, h);
+  c.save();
+  // linssin muotoinen ikkuna
+  c.beginPath();
+  c.moveTo(2, h / 2);
+  c.bezierCurveTo(w * 0.18, h * 0.02, w * 0.82, h * 0.02, w - 2, h / 2);
+  c.bezierCurveTo(w * 0.82, h * 0.98, w * 0.18, h * 0.98, 2, h / 2);
+  c.closePath();
+  c.fillStyle = "#141414"; c.fill();
+  c.clip();
+  // syvyyttä: tumma tausta
+  let g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#050505"); g.addColorStop(.5, "#1e1e1e"); g.addColorStop(1, "#060606");
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+
+  const cx = w / 2, R = w * 0.68, y0 = h * 0.43, y1 = h * 0.60;
+  // kiekon reuna (alumiini)
+  g = c.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, "#3d3d3d"); g.addColorStop(.25, "#9a9c9d"); g.addColorStop(.5, "#e3e4e4");
+  g.addColorStop(.75, "#9a9c9d"); g.addColorStop(1, "#3d3d3d");
+  c.fillStyle = g; c.fillRect(0, y0, w, y1 - y0);
+  // kiekon yläpinta heijastus
+  c.fillStyle = "rgba(255,255,255,.10)"; c.fillRect(0, y0 - 3, w, 3);
+  // asteikko (100 jakoa) ja punainen merkki
+  const N = 100;
+  for (let k = 0; k < N; k++) {
+    const a = angle + k * 2 * Math.PI / N, co = Math.cos(a);
+    if (co <= 0.02) continue;
+    const x = cx + R * Math.sin(a);
+    if (x < -2 || x > w + 2) continue;
+    c.fillStyle = `rgba(20,20,20,${0.35 + 0.45 * co})`;
+    const big = k % 10 === 0;
+    c.fillRect(x - 0.35 * co, y0, Math.max(0.5, 0.9 * co), (y1 - y0) * (big ? 0.95 : 0.45));
+  }
+  // punainen sektori (n. 14°)
+  const a1 = angle - 0.12, a2 = angle + 0.12;
+  if (Math.cos(a1) > 0 || Math.cos(a2) > 0) {
+    const s1 = Math.cos(a1) > 0 ? Math.sin(a1) : -1, s2 = Math.cos(a2) > 0 ? Math.sin(a2) : 1;
+    const x1 = cx + R * s1, x2 = cx + R * s2;
+    c.fillStyle = "#c11f24"; c.fillRect(x1, y0, Math.max(1, x2 - x1), y1 - y0);
+    c.fillStyle = "rgba(255,255,255,.15)"; c.fillRect(x1, y0, Math.max(1, x2 - x1), 2);
+  }
+  // reunavarjot
+  g = c.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, "rgba(0,0,0,.85)"); g.addColorStop(.18, "rgba(0,0,0,0)");
+  g.addColorStop(.82, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.85)");
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.restore();
+  // ikkunan reunus
+  c.beginPath();
+  c.moveTo(2, h / 2);
+  c.bezierCurveTo(w * 0.18, h * 0.02, w * 0.82, h * 0.02, w - 2, h / 2);
+  c.bezierCurveTo(w * 0.82, h * 0.98, w * 0.18, h * 0.98, 2, h / 2);
+  c.closePath();
+  c.lineWidth = 1.5; c.strokeStyle = "#6c6f71"; c.stroke();
+}
+
+/* =====================================================================
+   LANDIS+GYR: E360-LCD (selattava näyttölista) + näyttötaulu
+   ===================================================================== */
+const lcd = document.getElementById("lcd");
+const REGS = [
+  { c: "1.8.0", u: "kWh", f: d => fmt7(st.shown ?? d?.eImp, 8, 1, true) },
+  { c: "2.8.0", u: "kWh", f: d => fmt7(d?.eExp, 8, 1, true), need: d => d?.eExp !== null && d?.eExp !== undefined },
+  { c: "1.7.0", u: "kW", f: d => fmt7(d?.p, 6, 3) },
+  { c: "32.7.0", u: "V", f: d => fmt7(d?.ph[0].u, 8, 1) }, { c: "52.7.0", u: "V", f: d => fmt7(d?.ph[1].u, 8, 1) }, { c: "72.7.0", u: "V", f: d => fmt7(d?.ph[2].u, 8, 1) },
+  { c: "31.7.0", u: "A", f: d => fmt7(d?.ph[0].i, 7, 2) }, { c: "51.7.0", u: "A", f: d => fmt7(d?.ph[1].i, 7, 2) }, { c: "71.7.0", u: "A", f: d => fmt7(d?.ph[2].i, 7, 2) },
+  { c: "21.7.0", u: "kW", f: d => fmt7(d?.ph[0].p, 6, 3) }, { c: "41.7.0", u: "kW", f: d => fmt7(d?.ph[1].p, 6, 3) }, { c: "61.7.0", u: "kW", f: d => fmt7(d?.ph[2].p, 6, 3) },
+];
+let regIdx = 0, regSince = performance.now(), regHoldUntil = 0;
+function nextReg(step = 1) {
+  for (let n = 0; n < REGS.length; n++) {
+    regIdx = (regIdx + step + REGS.length) % REGS.length;
+    const r = REGS[regIdx];
+    if (!r.need || r.need(st.d)) break;
+  }
+  regSince = performance.now(); renderLcd();
+}
+document.getElementById("btnScroll").onclick = () => { nextReg(); regHoldUntil = performance.now() + 30000; };
+document.getElementById("btnScroll2").onclick = () => { nextReg(); regHoldUntil = performance.now() + 30000; };
+document.getElementById("btnHome").onclick = () => { regIdx = 0; regSince = performance.now(); regHoldUntil = performance.now() + 30000; renderLcd(); };
+
+function renderLcd() {
+  const d = st.d, r = REGS[regIdx];
+  const big = r.f(d);
+  const code = r.c.replace(/^(\d+)\.(\d+)\.(\d+)$/, (m, a, b, c) => c === "0" ? `${a}.${b}.0` : m);
+  const exporting = d && d.p < -0.0005, importing = d && d.p > 0.0005;
+  const phOk = k => d && d.ph[k] && (d.ph[k].u === null || d.ph[k].u > 50);
+  const bolt = (x, k) => `<g transform="translate(${x} 0)" opacity="${phOk(k) ? 1 : 0.12}">
+      <path d="M3 63 l3 4 -3 4 3 4 -3 4" stroke="#16220c" stroke-width="1.3" fill="none"/>
+      <text x="0" y="92" font-size="8.5" font-family="Arial" font-weight="700" fill="#16220c">L${k + 1}</text>
+      <rect x="-1.5" y="84" width="11" height="10" fill="none" stroke="#16220c" stroke-width=".8"/></g>`;
+  lcd.innerHTML = `
+  <svg width="312" height="116" viewBox="0 0 312 116">
+    <g fill="#16220c" font-family="Arial">
+      <g opacity="${importing ? 1 : 0.1}"><path d="M8 18 H24 M19 13 L25 18 L19 23" stroke="#16220c" stroke-width="2" fill="none"/><text x="26" y="27" font-size="6">+P</text></g>
+      <g opacity="${exporting ? 1 : 0.1}"><path d="M25 34 H9 M14 29 L8 34 L14 39" stroke="#16220c" stroke-width="2" fill="none"/><text x="26" y="42" font-size="6">-P</text></g>
+      ${bolt(10, 0)}${bolt(30, 1)}${bolt(50, 2)}
+      <g transform="translate(192 60)">
+        <rect x="0" y="2" width="16" height="16" fill="none" stroke="#16220c" stroke-width="1.5"/>
+        <text x="3.5" y="15" font-size="12" font-weight="700">M</text>
+        <path d="M16 6 h4 M16 10 h4 M16 14 h4" stroke="#16220c" stroke-width="1.2"/>
+        <path d="M4 22 l4 6 4 -6 z" />
+      </g>
+      <text x="250" y="80" font-size="17" font-weight="700" letter-spacing="1">${r.u}</text>
+    </g>
+  </svg>`;
+  const top = document.createElement("div");
+  top.style.cssText = "position:absolute;left:68px;top:6px;width:236px;height:42px;display:flex;justify-content:flex-end";
+  top.innerHTML = seg7(big, 9).replace('<svg ', '<svg style="height:42px" ');
+  const bot = document.createElement("div");
+  bot.style.cssText = "position:absolute;left:78px;top:58px;height:28px";
+  bot.innerHTML = seg7(code, code.replace(/\./g, "").length).replace('<svg ', '<svg style="height:28px" ');
+  lcd.append(top, bot);
+}
+
+const elv = id => document.getElementById(id);
+function renderLgPanel() {
+  const d = st.d;
+  for (let k = 0; k < 3; k++) {
+    const x = d?.ph[k] || {};
+    elv("u" + (k + 1)).innerHTML = seg7(fmt7(x.u, 3, 1), 4);
+    elv("i" + (k + 1)).innerHTML = seg7(fmt7(x.i, 3, 2), 5);
+    elv("p" + (k + 1)).innerHTML = seg7(fmt7(x.p, 2, 3), 5);
+  }
+  elv("pt").innerHTML = seg7(fmt7(d?.p, 3, 3), 6);
+  elv("et").innerHTML = seg7(fmt7(st.shown ?? d?.eImp, 6, 2, true), 8);
+  elv("ex").innerHTML = seg7(fmt7(d?.eExp, 6, 2, true), 8);
+  elv("expRow").style.display = (d && d.eExp !== null && d.eExp !== undefined) ? "" : "none";
+  const sn = currentSerial();
+  elv("pfootL").textContent = [d?.model, sn ? "No. " + sn : null].filter(Boolean).join(" · ") || (S.demo ? "Demotila" : "HAN P1");
+  applySerial(); renderNote();
+  elv("pfootR").textContent = st.at ? "Päivitetty " + new Date(st.at).toLocaleTimeString("fi-FI") : "";
+  renderLcd();
+}
+
+/* =====================================================================
+   Animaatiosilmukka
+   ===================================================================== */
+let lastT = performance.now(), lastLcd = 0;
+function frame(t) {
+  const dt = Math.min((t - lastT) / 1000, 0.5); lastT = t;
+  const fresh = st.d && Date.now() - st.at < Math.max(20000, S.interval * 6000);
+  const p = fresh ? st.d.p : 0;              // kW, + = osto, - = myynti
+
+  // Ferraris-kiekko: kierrosta/s = P[kW] * r/kWh / 3600 (pyörii taaksepäin, kun myydään verkkoon)
+  st.disc += p * S.ferraris / 3600 * dt * 2 * Math.PI;
+  st.disc %= 2 * Math.PI;
+
+  // Laskurin interpolointi lukemien välillä (ei ohita mittarin lukemaa liikaa)
+  if (st.shown !== null && fresh && p > 0) {
+    const cap = (st.d.eImp ?? st.shown) + p * Math.max(S.interval, 1) * 2 / 3600 + 0.002;
+    st.shown = Math.min(st.shown + p * dt / 3600, cap);
+  }
+
+  // Pulssi-LED: yksi välähdys per 1/imp kWh
+  if (p > 0) {
+    st.ledE += p * dt / 3600 * S.imp;
+    if (st.ledE >= 1) { st.ledE -= Math.floor(st.ledE); st.ledUntil = t + 60; }
+  }
+
+  if (S.view === "valmet") {
+    drawDisc(st.disc);
+    setOdometer(st.shown ?? 0);
+    elv("vmReadout").textContent = st.d ? `${p >= 0 ? "Teho" : "Myynti verkkoon"} ${fi(Math.abs(p), 2)} kW` +
+      (st.d.ph.some(x => x.u) ? ` · ${st.d.ph.map(x => x.u ? Math.round(x.u) : "–").join(" / ")} V` : "") : "Odotetaan tietoja…";
+  } else {
+    elv("led").classList.toggle("on", t < st.ledUntil);
+    if (t - regSince > 4000 && t > regHoldUntil) nextReg();
+    if (t - lastLcd > 500) { lastLcd = t; if (regIdx === 0) renderLcd(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+   Näkymät, skaalaus, asetukset
+   ===================================================================== */
+function fit() {
+  // CSS zoom (toisin kuin transform) muuttaa myös asettelua, joten pystynäytöllä sivua voi vierittää.
+  const mw = innerWidth - 16, mh = innerHeight - 52 - 16;
+  const vm = elv("vmStage"); const vw = 560, vh = S.note ? 1040 : 840;
+  vm.style.width = vw + "px"; vm.style.height = vh + "px";
+  vm.style.zoom = Math.min(mw / vw, mh / vh, 1.6);
+
+  const wrap = elv("lgWrap"), lg = elv("lgStage");
+  const rowW = 600 + 60 + 520, rowH = 1000, colW = 600;
+  const col = mw / mh < 1.0;                     // pysty: mittari ylhäällä, taulu alla, vieritys
+  wrap.classList.toggle("col", col);
+  lg.style.width = (col ? colW : rowW) + "px";
+  lg.style.height = col ? "auto" : rowH + "px";
+  wrap.style.width = (col ? colW : rowW) + "px";
+  lg.style.zoom = col ? Math.min(mw / colW, 1.4) : Math.min(mw / rowW, mh / rowH, 1.4);
+}
+function setView(v) {
+  S.view = v; saveSettings();
+  for (const b of document.querySelectorAll(".seg-ctl button")) b.classList.toggle("on", b.dataset.view === v);
+  elv("valmet").classList.toggle("on", v === "valmet");
+  elv("lg").classList.toggle("on", v === "lg");
+  if (v === "lg") renderLgPanel();
+}
+for (const b of document.querySelectorAll(".seg-ctl button")) b.onclick = () => setView(b.dataset.view);
+addEventListener("resize", () => { fit(); setupDisc(); });
+
+/* =====================================================================
+   Sarjanumero ja malli kilpiin: HAN-väylästä, muuten asetuksista
+   ===================================================================== */
+let shownSerial = undefined;
+function currentSerial() { return st.d?.serial || (S.serial || "").trim() || null; }
+function applySerial() {
+  const sn = currentSerial(), model = st.d?.model || null;
+  const key = sn + "|" + model;
+  if (key === shownSerial) return;
+  shownSerial = key;
+  // Valmet: väljästi harvennettu numerorivi, kuten vanhoissa kilvissä (max 10 merkkiä)
+  const vs = sn ? sn.slice(-10) : "-------";
+  elv("vmSerial").textContent = vs.split("").join(" ");
+  // E360: arvokilpi, viivakoodi ja QR
+  elv("lgSerial").innerHTML = `No. ${sn || "--------"} &nbsp;&nbsp; 2021 &nbsp;&nbsp; UC3 6 kV &nbsp;&nbsp; IEC 62052-31`;
+  elv("bcNum").textContent = sn || "E360";
+  elv("lgType").textContent = model ? `${model} · HAN P1 · ${sn || ""}` : "E360-AM3D D3D.82-L1 P1 WW D3 23.110 52";
+  deco(sn || "E360");
+}
+
+/* =====================================================================
+   Valmet: ruutupaperilappu, johon lukemat on kirjoitettu lyijykynällä
+   ===================================================================== */
+const noteRnd = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+(function tearPaper() {        // revitty yläreuna (vihosta irrotettu), muut reunat suorat
+  const pts = [];
+  for (let x = 0; x <= 100; x += 2.5) pts.push(`${x}% ${(1 + noteRnd(x, 1) * 3.2).toFixed(2)}%`);
+  elv("notePaper").style.clipPath = `polygon(${pts.join(",")}, 100% 100%, 0 100%)`;
+})();
+function handLine(text, li) {   // jokainen merkki hieman eri asennossa, mutta aina samoin (ei värise)
+  let s = `<div style="transform:translateX(${(noteRnd(li, 9) * 6 - 3).toFixed(1)}px) rotate(${(noteRnd(li, 7) * 1.6 - 0.8).toFixed(2)}deg)">`;
+  [...text].forEach((c, i) => {
+    if (c === " ") { s += " "; return; }
+    s += `<span style="transform:translateY(${(noteRnd(li, i) * 2.4 - 1.2).toFixed(1)}px) rotate(${(noteRnd(i, li) * 7 - 3.5).toFixed(1)}deg)">${c}</span>`;
+  });
+  return s + "</div>";
+}
+let lastNote = "";
+function renderNote() {
+  elv("vmNote").parentElement.classList.toggle("note", !!S.note);
+  if (!S.note) return;
+  const d = st.d, now = new Date();
+  const two = n => String(n).padStart(2, "0");
+  const lines = [`${now.getDate()}.${now.getMonth() + 1}. klo ${now.getHours()}.${two(now.getMinutes())}`];
+  if (d) {
+    d.ph.forEach((x, k) => {
+      if (x.u === null && x.i === null) return;
+      lines.push(`L${k + 1}  ${x.u !== null ? Math.round(x.u) + " V" : "?"}   ${x.i !== null ? fi(Math.abs(x.i), 1) + " A" : ""}`);
+    });
+    lines.push(`P = ${fi(d.p, 2)} kW`);
+  } else lines.push("ei lukemia");
+  const txt = lines.join("\n");
+  if (txt === lastNote) return;
+  lastNote = txt;
+  elv("noteTxt").innerHTML = lines.map(handLine).join("");
+}
+setInterval(renderNote, 15000);
+
+// Koristeet: viivakoodi ja QR (kuvio lasketaan sarjanumerosta)
+function deco(text) {
+  let seed = 7;
+  for (const ch of String(text)) seed = (seed * 31 + ch.charCodeAt(0)) % 233280;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const bars = elv("bars"); let html = "";
+  for (let i = 0; i < 60; i++) html += `<i style="width:${1 + Math.floor(rnd() * 3)}px;margin-right:${1 + Math.floor(rnd() * 2)}px;opacity:${i % 2 ? 0 : 1}"></i>`;
+  bars.innerHTML = html;
+  const n = 21; let q = `<svg viewBox="0 0 ${n} ${n}" width="38" height="38" shape-rendering="crispEdges"><g fill="#222">`;
+  const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const inF = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+    if (!inF && rnd() > 0.5) q += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  q += finder(0, 0) + finder(n - 7, 0) + finder(0, n - 7) + "</g></svg>";
+  elv("qr").innerHTML = q;
+}
+
+// Asetusdialogi
+const dlg = elv("dlg");
+function openSettings() {
+  elv("fPreset").value = S.preset; elv("fHost").value = S.demo && !S.host ? "" : S.host; elv("fPath").value = S.path;
+  elv("httpsHint").style.display = PAGE_HTTPS ? "" : "none";
+  elv("fSerial").value = S.serial || ""; elv("fNote").checked = !!S.note;
+  elv("serialHint").innerHTML = st.d?.serial
+    ? `Mittari lähettää sarjanumeron <b>${st.d.serial}</b> HAN-väylässä, joten sitä käytetään.`
+    : (st.d ? "Mittarisi ei lähetä sarjanumeroa HAN-väylässä. Voit kirjoittaa sen tähän mittarin kilvestä."
+            : "Sarjanumero luetaan HAN-väylästä (OBIS 96.1.0), jos mittari lähettää sen. Muuten voit kirjoittaa sen tähän.");
+  elv("fInt").value = S.interval; elv("fConst").value = S.ferraris; elv("fImp").value = S.imp; elv("fDemo").checked = S.demo;
+  dlg.showModal();
+}
+elv("btnSettings").onclick = openSettings;
+elv("btnCancel").onclick = () => dlg.close();
+elv("fPreset").onchange = e => { const p = PRESET_PATH[e.target.value]; if (p) elv("fPath").value = p; };
+elv("fHost").oninput = () => { if (elv("fHost").value.trim()) elv("fDemo").checked = false; };
+elv("form").onsubmit = () => {
+  const host = elv("fHost").value.trim().replace(/\/+$/, "");
+  S.preset = elv("fPreset").value; S.host = host; S.path = elv("fPath").value.trim();
+  S.interval = Math.max(1, +elv("fInt").value || 2); S.ferraris = Math.max(1, +elv("fConst").value || 300);
+  S.imp = Math.max(1, +elv("fImp").value || 1000);
+  S.demo = elv("fDemo").checked || !host;
+  S.serial = elv("fSerial").value.trim(); S.note = elv("fNote").checked;
+  elv("vmConst").textContent = `${S.ferraris} r/kWh`;
+  shownSerial = undefined; lastNote = ""; fit();
+  saveSettings();
+  // URL:sta pois vanhat parametrit, jotta tallennettu asetus pätee
+  history.replaceState(null, "", location.pathname);
+  st.d = null; st.at = 0; st.err = null; st.shown = null;
+  renderLgPanel(); poll();
+};
+elv("btnShare").onclick = async () => {
+  const host = elv("fHost").value.trim();
+  const q = new URLSearchParams();
+  if (host) q.set("ip", host); else q.set("demo", "1");
+  q.set("type", elv("fPreset").value);
+  if (elv("fPath").value.trim() !== PRESET_PATH[elv("fPreset").value]) q.set("path", elv("fPath").value.trim());
+  q.set("view", S.view);
+  const url = location.href.split(/[?#]/)[0] + "?" + q.toString();
+  try { await navigator.clipboard.writeText(url); toast("Jakolinkki kopioitu leikepöydälle"); }
+  catch (e) { prompt("Kopioi linkki:", url); }
+};
+function toast(msg) { const t = elv("toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2200); }
+
+// Käynnistys
+elv("vmConst").textContent = `${S.ferraris} r/kWh`;
+setupDisc(); fit(); setView(S.view); renderLgPanel(); updateStatus(); poll();
+if (firstRun && !S.host) openSettings();         // ensimmäinen käynnistys: kysy mittarin osoite
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
