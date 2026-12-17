@@ -390,6 +390,7 @@
     <label for="fPreset">P1-lukijan tyyppi</label>
     <select id="fPreset">
       <option value="hw">HomeWizard P1 -mittari (JSON, /api/v1/data)</option>
+      <option value="cozify">Cozify HAN -lukija (JSON, /meter)</option>
       <option value="bridge">P1-silta / raaka telegrammi (p1_bridge.py, /data)</option>
       <option value="custom">Muu laite (oma polku, tunnistetaan automaattisesti)</option>
     </select>
@@ -450,7 +451,7 @@ const isLocalHost = h => {
   return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(n) || n === "localhost" ||
     /\.local$/i.test(n) || /^\[(::1|f[cd])/i.test(n);
 };
-const PRESET_PATH = { hw: "/api/v1/data", bridge: "/data", custom: "" };
+const PRESET_PATH = { hw: "/api/v1/data", cozify: "/meter", bridge: "/data", custom: "" };
 const DEF = { preset: "hw", host: "", path: "/api/v1/data", interval: 2, ferraris: 300, imp: 1000, demo: false, view: "valmet",
   serial: "", note: true };
 
@@ -496,6 +497,27 @@ function parsePayload(txt) {
 
 function parseJson(o) {
   if (Array.isArray(o)) o = o[0] || {};
+  // Cozify HAN -lukija: GET /meter (HAN_METER_MESSAGE). Tehot W, taulukoissa [summa, L1, L2, L3];
+  // jännite- ja virtataulukoissa vain [L1, L2, L3]. Energiat kWh.
+  if (o.type === "HAN_METER_MESSAGE" || ("ic" in o && (Array.isArray(o.pi) || Array.isArray(o.p)))) {
+    const arr = (a, k) => (Array.isArray(a) && num(a[k]) !== null ? +a[k] : null);
+    const net = k => {                                       // osto - myynti, kW
+      const a = arr(o.pi, k), b = arr(o.pe, k);
+      if (a !== null || b !== null) return ((a || 0) - (b || 0)) / 1000;
+      const old = arr(o.p, k);                                // vanha, poistuva kenttä
+      return old !== null ? old / 1000 : null;
+    };
+    const ph = [1, 2, 3].map(k => {
+      const p = net(k);
+      let i = arr(o.i, k - 1);
+      if (i !== null && p !== null && p < 0) i = -Math.abs(i);
+      return { u: arr(o.u, k - 1), i, p };
+    });
+    let p = net(0);
+    if (p === null) p = ph.reduce((a, x) => a + (x.p || 0), 0);
+    return { p, pImp: Math.max(p, 0), pExp: Math.max(-p, 0), eImp: num(o.ic), eExp: num(o.ec), ph,
+      serial: cozifyId?.serial ?? null, model: cozifyId?.model ?? null, cozify: true };
+  }
   if ("active_power_w" in o || "total_power_import_kwh" in o || "total_power_import_t1_kwh" in o) {
     const ph = [1, 2, 3].map(n => ({
       u: num(o[`active_voltage_l${n}_v`]),
@@ -636,6 +658,23 @@ function buildUrl() {
   return h + p;
 }
 
+// Cozify: mittarin tunniste (sarjanumero, valmistaja, malli) haetaan erikseen osoitteesta /meter/id.
+// Se muuttuu harvoin, joten haetaan kerran ja uudestaan vasta 10 min päästä, jos ei saatu.
+let cozifyId = null, cozifyIdAt = 0;
+async function fetchCozifyId(opts) {
+  if (cozifyId || Date.now() - cozifyIdAt < 600000 || !/\/meter\/?$/.test(buildUrl())) return;
+  cozifyIdAt = Date.now();
+  try {
+    const base = buildUrl().replace(/\/meter\/?$/, "");
+    const res = await fetch(base + "/meter/id", { ...opts, signal: undefined });
+    if (!res.ok) return;
+    const o = await res.json();
+    const model = [o.manufacturerId, o.meterName].filter(Boolean).join(" ") || null;
+    cozifyId = { serial: cleanSerial(o.meterId), model };
+    if (st.d) { st.d.serial = st.d.serial || cozifyId.serial; st.d.model = st.d.model || cozifyId.model; renderLgPanel(); }
+  } catch (e) {}
+}
+
 let pollTimer = null, pollGen = 0;
 async function poll() {
   const gen = ++pollGen;
@@ -654,6 +693,7 @@ async function poll() {
       clearTimeout(to);
       if (!res.ok) throw new Error("HTTP " + res.status);
       d = parsePayload(await res.text());
+      if (d.cozify) fetchCozifyId(opts);
     }
     if (gen !== pollGen) return;
     onData(d);
@@ -1115,7 +1155,7 @@ elv("form").onsubmit = () => {
   S.demo = elv("fDemo").checked || !host;
   S.serial = elv("fSerial").value.trim(); S.note = elv("fNote").checked;
   elv("vmConst").textContent = `${S.ferraris} r/kWh`;
-  shownSerial = undefined; lastNote = ""; fit();
+  shownSerial = undefined; lastNote = ""; cozifyId = null; cozifyIdAt = 0; fit();
   saveSettings();
   // URL:sta pois vanhat parametrit, jotta tallennettu asetus pätee
   history.replaceState(null, "", location.pathname);

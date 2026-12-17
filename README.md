@@ -29,6 +29,7 @@ URL-parametrit: `ip`, `type` (`hw` | `bridge` | `custom`), `path`, `view` (`valm
 | Lukija | Asetus | Polku |
 |---|---|---|
 | HomeWizard P1 -mittari (paikallinen API päällä) | HomeWizard | `/api/v1/data` |
+| Cozify HAN -lukija (sarjanumero haetaan myös `/meter/id`:stä) | Cozify HAN | `/meter` |
 | Mikä tahansa raakatelegrammia (OBIS/DSMR) HTTP:llä antava laite | Muu laite | laitteen polku |
 | JSON, jonka avaimina OBIS-koodit (`1-0:1.7.0` tms.) | Muu laite | laitteen polku |
 | USB-P1-kaapeli tai TCP-telegrammilukija | P1-silta (`p1_bridge.py`) | `/data` |

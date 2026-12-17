@@ -5,7 +5,8 @@ Näyttää kotisi sähkönkulutuksen reaaliajassa joko vanhana Valmetin
 kiekkomittarina tai nykyisenä Landis+Gyr-mittarina.
 
 TARVITSET
-- HomeWizard P1 -mittarin, joka on kiinni sähkömittarin HAN-portissa
+- HomeWizard P1 -mittarin tai Cozify HAN -lukijan, joka on kiinni
+  sähkömittarin HAN-portissa
 - Tietokoneen, tabletin tai puhelimen samassa kotiverkossa (WLAN)
   kuin HomeWizard
 - Chrome-selaimen (Android-puhelin, Windows tai Mac). Samsung
@@ -38,7 +39,7 @@ AVAA TÄSTÄ:  https://oh6hfj.github.io/sahkomittari/
 3) AVAA MITTARI
    - Avaa yllä oleva linkki Chromella. Asetukset aukeavat
      ensimmäisellä kerralla itsestään (myöhemmin rataskuvakkeesta).
-   - Valitse tyypiksi "HomeWizard P1 -mittari".
+   - Valitse tyypiksi "HomeWizard P1 -mittari" tai "Cozify HAN -lukija".
    - Kirjoita IP-osoite kenttään ja paina Tallenna.
 
    Vasemman yläkulman painikkeilla vaihdat Valmet- ja
